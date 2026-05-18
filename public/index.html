@@ -127,7 +127,7 @@
 
                 try {
                     // Envia via fetch para Netlify Forms
-                    const response = await fetch('/', {
+                    const response = await fetch('https://n8n-samuelobt.vps2.crom.me/webhook/cadastro-lista', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
                         body: new URLSearchParams(formData).toString()
