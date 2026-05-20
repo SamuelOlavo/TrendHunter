@@ -15,9 +15,8 @@ let opportunitiesData = [];
 
 // Inicialização
 document.addEventListener("DOMContentLoaded", async function () {
-  // Definir datas padrão (últimos 7 dias) - formato dd/MM/yyyy
+  // Definir data padrão como HOJE para ambos os campos
   const today = new Date();
-  const sevenDaysAgo = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
 
   const formatDate = (date) => {
     const day = String(date.getDate()).padStart(2, "0");
@@ -26,9 +25,11 @@ document.addEventListener("DOMContentLoaded", async function () {
     return `${day}/${month}/${year}`;
   };
 
-  document.getElementById("dateTo").value = formatDate(today);
-  document.getElementById("dateFrom").value = formatDate(sevenDaysAgo);
+  const hojeFormatado = formatDate(today);
+  document.getElementById("dateTo").value = hojeFormatado;
+  document.getElementById("dateFrom").value = hojeFormatado;
 
+  // Agora o loadData vai respeitar as datas definidas acima
   await loadData();
   await populateFilters();
   await loadOpportunities();
@@ -36,12 +37,26 @@ document.addEventListener("DOMContentLoaded", async function () {
   setupEventListeners();
 });
 
-// Carregar dados via API Backend (completo para gráficos)
+// Carregar dados via API Backend (Ajustado com camelCase idêntico ao Backend)
 async function loadData() {
   try {
     console.log(" Conectando à API para dados completos:", API_BASE_URL);
 
-    const response = await fetch(`${API_BASE_URL}/api/analytics-full`, {
+    const dateFrom = document.getElementById("dateFrom").value;
+    const dateTo = document.getElementById("dateTo").value;
+
+    const isoDateFrom = convertToISODate(dateFrom);
+    const isoDateTo = convertToISODate(dateTo);
+
+    const params = new URLSearchParams();
+    // CRUCIAL: Utilizar 'dateFrom' e 'dateTo' correspondendo ao backend
+    if (isoDateFrom) params.append("dateFrom", isoDateFrom);
+    if (isoDateTo) params.append("dateTo", isoDateTo);
+
+    const urlCompleta = `${API_BASE_URL}/api/analytics-full?${params.toString()}`;
+    console.log(" URL de carga de dados utilizada:", urlCompleta);
+
+    const response = await fetch(urlCompleta, {
       method: "GET",
       headers: {
         "Content-Type": "application/json",
@@ -54,7 +69,6 @@ async function loadData() {
 
     const result = await response.json();
 
-    // NOVO: Proteção contra erro de servidor ou resposta vazia
     if (!result || result.error) {
       console.error(
         "Erro reportado pela API:",
@@ -68,53 +82,14 @@ async function loadData() {
 
     const data = result.data || [];
     console.log(
-      " Dados completos carregados via API:",
+      " Dados carregados para renderização:",
       data.length,
       "produtos",
     );
-    console.log(" Total real na tabela:", result.total || "desconhecido");
 
-    if (Array.isArray(data)) {
-      // Verificar se os dados têm a estrutura esperada
-      if (data.length === 0) {
-        console.log(" Nenhum produto encontrado com os filtros atuais");
-        // Não mostrar erro, apenas continuar com array vazio
-        currentData = data;
-        updateDashboard(currentData);
-        updateTable(currentData);
-        return;
-      }
-
-      // Verificar estrutura dos dados (adaptar para dados reais)
-      const hasValidStructure = data.every(
-        (item) =>
-          item &&
-          typeof item === "object" &&
-          (item.data || item.name || item.title), // Flexível para diferentes estruturas
-      );
-
-      if (hasValidStructure) {
-        currentData = data;
-        updateDashboard(currentData);
-        updateTable(currentData);
-
-        // Mostrar estatísticas reais
-        if (result.total && result.total > 100) {
-          console.log(
-            ` Análise completa: ${data.length} produtos carregados de ${result.total} totais`,
-          );
-        }
-      } else {
-        console.error(" Estrutura de dados inválida:", data[0]);
-        console.log(
-          " Estrutura esperada: objeto com propriedade 'data', 'name' ou 'title'",
-        );
-        showError("Estrutura de dados inesperada");
-      }
-    } else {
-      console.error(" Dados inválidos recebidos:", result);
-      showError("Formato de dados inválido");
-    }
+    currentData = data;
+    updateDashboard(currentData);
+    updateTable(currentData);
   } catch (error) {
     console.error(" Erro ao carregar dados:", error);
     showError(`Falha ao carregar dados: ${error.message}`);

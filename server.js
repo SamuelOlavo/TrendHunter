@@ -732,7 +732,7 @@ app.get("/api/shopee-categories", async (req, res) => {
   }
 });
 
-// Endpoint para analytics completo - usando SDK do Supabase
+// Endpoint para analytics completo - usando SDK do Supabase OTIMIZADO
 app.get("/api/analytics-full", async (req, res) => {
   try {
     if (!supabase) {
@@ -744,62 +744,68 @@ app.get("/api/analytics-full", async (req, res) => {
 
     console.log("=== INÍCIO /api/analytics-full ===");
 
-    const { platform, category, date_from, date_to } = req.query;
+    // Captura os parâmetros enviados pelo front-end
+    const { platform, category, dateFrom, dateTo } = req.query;
 
     console.log("Buscando analytics completos com filtros:", {
       platform,
       category,
-      date_from,
-      date_to,
+      dateFrom,
+      dateTo,
     });
 
-    // Verificar variáveis de ambiente
-    console.log("Variáveis de ambiente:");
-    console.log(
-      "SUPABASE_URL:",
-      process.env.SUPABASE_URL ? "Configurada" : "NÃO CONFIGURADA",
-    );
-    console.log(
-      "SUPABASE_ANON_KEY:",
-      process.env.SUPABASE_ANON_KEY ? "Configurada" : "NÃO CONFIGURADA",
-    );
+    // Formata os Timestamps ISO para o Supabase se as datas existirem
+    const startTimestamp = dateFrom
+      ? dateFrom.includes("T")
+        ? dateFrom
+        : `${dateFrom}T00:00:00.000Z`
+      : null;
+    const endTimestamp = dateTo
+      ? dateTo.includes("T")
+        ? dateTo
+        : `${dateTo}T23:59:59.999Z`
+      : null;
 
     let allData = [];
 
     // Se platform for "all" ou não especificado, buscar dados de todas as plataformas
     if (!platform || platform === "all") {
-      console.log("Buscando dados de todas as plataformas...");
+      console.log("Buscando dados filtrados de todas as plataformas...");
 
-      // Buscar dados da products_trend (Amazon, Mercado Livre, etc.)
-      const { data: productsData, error: productsError } = await supabase
-        .from("products_trend")
-        .select("*");
+      // 1. Query para products_trend aplicando os filtros de data direto no banco
+      let productsQuery = supabase.from("products_trend").select("*");
+      if (startTimestamp)
+        productsQuery = productsQuery.gte("scraped_at", startTimestamp);
+      if (endTimestamp)
+        productsQuery = productsQuery.lte("scraped_at", endTimestamp);
+
+      const { data: productsData, error: productsError } = await productsQuery;
 
       if (productsError) {
         console.error("Erro ao buscar products_trend:", productsError);
       } else {
-        console.log(
-          `Encontrados ${productsData.length} produtos em products_trend`,
-        );
-        allData = allData.concat(productsData);
+        allData = allData.concat(productsData || []);
       }
 
-      // Buscar dados da Shopee
-      const { data: shopeeData, error: shopeeError } = await supabase
-        .from("shopee_trend")
-        .select("*");
+      // 2. Query para shopee_trend aplicando os filtros de data direto no banco
+      let shopeeQuery = supabase.from("shopee_trend").select("*");
+      if (startTimestamp)
+        shopeeQuery = shopeeQuery.gte("scraped_at", startTimestamp);
+      if (endTimestamp)
+        shopeeQuery = shopeeQuery.lte("scraped_at", endTimestamp);
+
+      const { data: shopeeData, error: shopeeError } = await shopeeQuery;
 
       if (shopeeError) {
         console.error("Erro ao buscar shopee_trend:", shopeeError);
-      } else {
-        console.log(`Encontrados ${shopeeData.length} produtos na Shopee`);
+      } else if (shopeeData) {
         // Converter dados da Shopee para formato compatível
         const shopeeFormatted = shopeeData.map((item) => ({
           id: item.id,
           platform: "Shopee",
           name: item.name,
           category: item.category,
-          ranking: (item.sales || 0) * (item.rating_star || 0), // Usar ranking_score como ranking
+          ranking: (item.sales || 0) * (item.rating_star || 0),
           price_current: item.price,
           image_url: item.image_url,
           url: item.url_product,
@@ -813,17 +819,21 @@ app.get("/api/analytics-full", async (req, res) => {
         allData = allData.concat(shopeeFormatted);
       }
     } else if (platform === "Shopee") {
-      // Buscar apenas dados da Shopee
-      const { data: shopeeData, error: shopeeError } = await supabase
-        .from("shopee_trend")
-        .select("*");
+      // Buscar apenas dados da Shopee com data filtrada no banco
+      let shopeeQuery = supabase.from("shopee_trend").select("*");
+      if (startTimestamp)
+        shopeeQuery = shopeeQuery.gte("scraped_at", startTimestamp);
+      if (endTimestamp)
+        shopeeQuery = shopeeQuery.lte("scraped_at", endTimestamp);
+
+      const { data: shopeeData, error: shopeeError } = await shopeeQuery;
 
       if (shopeeError) {
         console.error("Erro ao buscar shopee_trend:", shopeeError);
         return res.status(500).json({ error: shopeeError.message });
       }
 
-      const shopeeFormatted = shopeeData.map((item) => ({
+      allData = (shopeeData || []).map((item) => ({
         id: item.id,
         platform: "Shopee",
         name: item.name,
@@ -839,12 +849,14 @@ app.get("/api/analytics-full", async (req, res) => {
         commission: item.commission,
         ranking_score: (item.sales || 0) * (item.rating_star || 0),
       }));
-
-      allData = shopeeFormatted;
     } else {
-      // Buscar apenas de uma plataforma específica (Amazon, Mercado Livre, etc.)
-      let query = supabase.from("products_trend").select("*");
-      query = query.eq("platform", platform);
+      // Buscar apenas de uma plataforma específica com data filtrada no banco
+      let query = supabase
+        .from("products_trend")
+        .select("*")
+        .eq("platform", platform);
+      if (startTimestamp) query = query.gte("scraped_at", startTimestamp);
+      if (endTimestamp) query = query.lte("scraped_at", endTimestamp);
 
       const { data, error } = await query;
 
@@ -853,13 +865,12 @@ app.get("/api/analytics-full", async (req, res) => {
         return res.status(500).json({ error: error.message });
       }
 
-      allData = data;
+      allData = data || [];
     }
 
-    // Aplicar filtros de categoria
+    // Aplicar filtros de categoria em memória
     if (category && category !== "all") {
       if (category === "top10") {
-        // Buscar top 10 categorias
         const categoryCounts = {};
         allData.forEach((item) => {
           if (item.category) {
@@ -876,39 +887,16 @@ app.get("/api/analytics-full", async (req, res) => {
         allData = allData.filter((item) =>
           topCategories.includes(item.category),
         );
-        console.log("Top10 categorias aplicadas:", topCategories);
       } else {
         allData = allData.filter((item) => item.category === category);
-        console.log(`Filtro category aplicado: ${category}`);
       }
     }
 
-    // Aplicar filtros de data
-    if (date_from) {
-      const startTimestamp = date_from.includes("T")
-        ? date_from
-        : `${date_from}T00:00:00.000Z`;
-      allData = allData.filter((item) => item.scraped_at >= startTimestamp);
-    }
-
-    if (date_to) {
-      const endTimestamp = date_to.includes("T")
-        ? date_to
-        : `${date_to}T23:59:59.999Z`;
-      allData = allData.filter((item) => item.scraped_at <= endTimestamp);
-    }
-
-    console.log("Dados finais após filtros:", allData.length, "produtos");
-
-    // Debug: mostrar algumas datas dos resultados
-    if (allData && allData.length > 0) {
-      console.log("Primeiras 3 datas encontradas:");
-      allData.slice(0, 3).forEach((item) => {
-        console.log(`  - ${item.scraped_at} (${item.platform}) - ${item.data}`);
-      });
-    } else {
-      console.log("Nenhum dado encontrado com os filtros aplicados");
-    }
+    console.log(
+      "Dados finais após filtros aplicados no banco:",
+      allData.length,
+      "produtos",
+    );
 
     const response = {
       data: allData,
@@ -916,17 +904,11 @@ app.get("/api/analytics-full", async (req, res) => {
       total: allData.length,
     };
 
-    console.log("Resposta enviada:", response);
     console.log("=== FIM /api/analytics-full ===");
-
     res.json(response);
   } catch (error) {
     console.error("Erro interno ao buscar analytics completos:", error);
-    console.error("Stack trace:", error.stack);
-    res.status(500).json({
-      error: error.message,
-      stack: error.stack,
-    });
+    res.status(500).json({ error: error.message });
   }
 });
 
