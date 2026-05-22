@@ -668,9 +668,15 @@ function displayOpportunities(opportunities) {
                 <div class="flex-1">
                     <h4 class="font-semibold text-white text-sm mb-1 line-clamp-2">${opp.name}</h4>
                     <div class="flex items-center gap-2 mb-2">
-                        <span class="platform-badge ${opp.platform.toLowerCase().includes("mercado") ? "ml-badge" : "amazon-badge"}">
-                            ${opp.platform}
-                        </span>
+                      <span class="platform-badge ${
+                        opp.platform.toLowerCase().includes("mercado")
+                          ? "ml-badge"
+                          : opp.platform.toLowerCase().includes("shopee")
+                            ? "shopee-badge"
+                            : "amazon-badge"
+                      }">
+      ${opp.platform}
+</span>
                         <span class="text-xs text-gray-400">${opp.category}</span>
                     </div>
                 </div>

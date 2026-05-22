@@ -46,20 +46,22 @@
     font-size: 12px;
     font-weight: 600;
 }
-
+/* Mercado Livre: Amarelo com texto escuro */
 .ml-badge {
-    background: #ffe600;
-    color: #000;
+    background-color: #FFF159;
+    color: #333333;
 }
 
+/* Amazon: Preto/Cinza escuro com texto claro */
 .amazon-badge {
-    background: #ff9900;
-    color: #fff;
+    background-color: #232F3E;
+    color: #FFFFFF;
 }
 
+/* Shopee: Laranja característico com texto claro */
 .shopee-badge {
-    background: #ee4d2d;
-    color: #fff;
+    background-color: #EE4D2D;
+    color: #FFFFFF;
 }
 
 /* Estilos responsivos */
