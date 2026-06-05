@@ -522,7 +522,7 @@ app.get("/api/opportunities", async (req, res) => {
     console.log("Buscando oportunidades de preço...");
 
     const { data, error } = await supabase
-      .from("vw_oportunidades_trend")
+      .from("vw_oportunidades_trend_new")
       .select("*")
       .order("porcentagem_queda", { ascending: false })
       .limit(20);
@@ -1021,6 +1021,136 @@ app.get("/api/test-permissions", async (req, res) => {
       error: "Erro interno",
       details: error.message,
     });
+  }
+});
+
+// Endpoint para dados da página trending (alimentado por JSON do n8n)
+app.get("/api/trending", async (req, res) => {
+  try {
+    const fs = require("fs");
+    const path = require("path");
+
+    // Caminho para o JSON gerado pelo n8n
+    const jsonPath = path.join(__dirname, "src", "trending_data.json");
+
+    // Verificar se o arquivo existe
+    if (!fs.existsSync(jsonPath)) {
+      // Se não existir, retornar dados de exemplo
+      return res.json({
+        top_frequency: [],
+        price_drops: [],
+        emerging: [],
+        last_updated: null,
+        message: "Dados ainda não gerados pelo n8n",
+      });
+    }
+
+    // Ler o JSON
+    const rawData = fs.readFileSync(jsonPath, "utf8");
+    const data = JSON.parse(rawData);
+
+    res.json(data);
+  } catch (error) {
+    console.error("Erro ao ler trending data:", error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Endpoint para tracking de cliques e redirecionamento
+app.get("/go/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!supabase) {
+      console.error("Supabase não conectado, redirecionando sem tracking");
+      return res
+        .status(503)
+        .json({ error: "Serviço de tracking não disponível" });
+    }
+
+    // Buscar informações do produto no banco de dados
+    let productData = null;
+
+    // Tentar buscar em products_trend
+    const { data: product } = await supabase
+      .from("products_trend")
+      .select("*")
+      .eq("id", id)
+      .single();
+
+    if (product) {
+      productData = product;
+    } else {
+      // Tentar buscar em shopee_trend
+      const { data: shopeeProduct } = await supabase
+        .from("shopee_trend")
+        .select("*")
+        .eq("id", id)
+        .single();
+
+      if (shopeeProduct) {
+        productData = {
+          ...shopeeProduct,
+          url: shopeeProduct.url_product,
+          platform: "Shopee",
+        };
+      }
+    }
+
+    if (!productData) {
+      return res.status(404).json({ error: "Produto não encontrado" });
+    }
+
+    // Registrar o clique
+    const clickData = {
+      product_id: id,
+      product_name: productData.name,
+      platform: productData.platform,
+      category: productData.category,
+      url: productData.url || productData.url_product,
+      referrer: req.headers.referer || null,
+      user_agent: req.headers["user-agent"] || null,
+      ip_address: req.ip || req.connection.remoteAddress,
+    };
+
+    await supabase.from("click_tracking").insert(clickData);
+
+    console.log(`Clique registrado: ${id} - ${productData.name}`);
+
+    // Redirecionar para o marketplace
+    const targetUrl = productData.url || productData.url_product;
+    res.redirect(targetUrl);
+  } catch (error) {
+    console.error("Erro no tracking de clique:", error);
+    res.status(500).json({ error: "Erro ao processar clique" });
+  }
+});
+
+// Endpoint para estatísticas de cliques (analytics)
+app.get("/api/click-stats", async (req, res) => {
+  try {
+    if (!supabase) {
+      return res.status(503).json({
+        error: "Serviço de banco de dados não disponível",
+        message: "Supabase não está conectado",
+      });
+    }
+
+    const { data, error } = await supabase
+      .from("vw_click_stats")
+      .select("*")
+      .order("total_clicks", { ascending: false })
+      .limit(50);
+
+    if (error) {
+      console.error("Erro ao buscar estatísticas de cliques:", error);
+      return res.status(500).json({ error: error.message });
+    }
+
+    res.json({ data, count: data?.length || 0 });
+  } catch (error) {
+    console.error("Erro interno ao buscar estatísticas de cliques:", error);
+    res.status(500).json({ error: error.message });
   }
 });
 

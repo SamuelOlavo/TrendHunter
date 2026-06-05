@@ -1,0 +1,164 @@
+{
+  "top_frequency": [
+    {
+      "id": "1",
+      "name": "Chaleira Elétrica Atacama teste 1,8l - Unitermi",
+      "platform": "Mercado Livre",
+      "category": "Eletrodomésticos",
+      "price_current": 40.30,
+      "image_url": "https://http2.mlstatic.com/D_NQ_NP_610898-MLA107727314401_022026-F.jpg",
+      "frequency": 15,
+      "affiliate_link": "https://mercadolivre.com.br/chaleira-eletrica?aff_id=12345"
+    },
+    {
+      "id": "2",
+      "name": "Ventilador de Mesa 30cm Mondial 60W",
+      "platform": "Mercado Livre",
+      "category": "Eletrodomésticos",
+      "price_current": 114.90,
+      "image_url": "https://http2.mlstatic.com/D_NQ_NP_860437-MLA99700923002_122025-F.jpg",
+      "frequency": 12,
+      "affiliate_link": "https://mercadolivre.com.br/ventilador?aff_id=12345"
+    },
+    {
+      "id": "3",
+      "name": "Fone de Ouvido Bluetooth JBL Tune 510BT",
+      "platform": "Amazon",
+      "category": "Eletrônicos",
+      "price_current": 299.00,
+      "image_url": "https://images-na.ssl-images-amazon.com/images/I/71Zf7qG5cXL._AC_SL1500_.jpg",
+      "frequency": 10,
+      "affiliate_link": "https://amazon.com.br/fone-jbl?tag=seutag-20"
+    },
+    {
+      "id": "4",
+      "name": "Smartphone Samsung Galaxy A54 5G",
+      "platform": "Mercado Livre",
+      "category": "Celulares",
+      "price_current": 1899.00,
+      "image_url": "https://http2.mlstatic.com/D_NQ_NP_2X7223-MLA53283220801_012023-F.jpg",
+      "frequency": 9,
+      "affiliate_link": "https://mercadolivre.com.br/samsung-a54?aff_id=12345"
+    },
+    {
+      "id": "5",
+      "name": "Notebook Dell Inspiron 15 i5",
+      "platform": "Amazon",
+      "category": "Informática",
+      "price_current": 3499.00,
+      "image_url": "https://images-na.ssl-images-amazon.com/images/I/71h8Q2B2pJL._AC_SL1500_.jpg",
+      "frequency": 8,
+      "affiliate_link": "https://amazon.com.br/notebook-dell?tag=seutag-20"
+    }
+  ],
+  "price_drops": [
+    {
+      "id": "6",
+      "name": "TV 55\" Samsung 4K Smart TV",
+      "platform": "Mercado Livre",
+      "category": "TVs",
+      "price_old": 3299.00,
+      "price_current": 2499.00,
+      "drop_percentage": 24,
+      "image_url": "https://http2.mlstatic.com/D_NQ_NP_3X7223-MLA53283220801_012023-F.jpg",
+      "affiliate_link": "https://mercadolivre.com.br/tv-samsung?aff_id=12345"
+    },
+    {
+      "id": "7",
+      "name": "PlayStation 5 Standard Edition",
+      "platform": "Amazon",
+      "category": "Games",
+      "price_old": 4499.00,
+      "price_current": 3499.00,
+      "drop_percentage": 22,
+      "image_url": "https://images-na.ssl-images-amazon.com/images/I/615jY0yY2GL._AC_SL1500_.jpg",
+      "affiliate_link": "https://amazon.com.br/ps5?tag=seutag-20"
+    },
+    {
+      "id": "8",
+      "name": "iPhone 13 128GB",
+      "platform": "Mercado Livre",
+      "category": "Celulares",
+      "price_old": 5499.00,
+      "price_current": 4299.00,
+      "drop_percentage": 22,
+      "image_url": "https://http2.mlstatic.com/D_NQ_NP_2X7223-MLA53283220801_012023-F.jpg",
+      "affiliate_link": "https://mercadolivre.com.br/iphone-13?aff_id=12345"
+    },
+    {
+      "id": "9",
+      "name": "Air Fryer Mondial 4L",
+      "platform": "Mercado Livre",
+      "category": "Eletrodomésticos",
+      "price_old": 399.00,
+      "price_current": 249.00,
+      "drop_percentage": 38,
+      "image_url": "https://http2.mlstatic.com/D_NQ_NP_610898-MLA107727314401_022026-F.jpg",
+      "affiliate_link": "https://mercadolivre.com.br/air-fryer?aff_id=12345"
+    },
+    {
+      "id": "10",
+      "name": "Câmera Canon EOS Rebel T7",
+      "platform": "Amazon",
+      "category": "Câmeras",
+      "price_old": 2899.00,
+      "price_current": 2199.00,
+      "drop_percentage": 24,
+      "image_url": "https://images-na.ssl-images-amazon.com/images/I/71h8Q2B2pJL._AC_SL1500_.jpg",
+      "affiliate_link": "https://amazon.com.br/canon-t7?tag=seutag-20"
+    }
+  ],
+  "emerging": [
+    {
+      "id": "11",
+      "name": "Mini Drone com Câmera 4K",
+      "platform": "Shopee",
+      "category": "Brinquedos",
+      "price_current": 299.00,
+      "image_url": "https://http2.mlstatic.com/D_NQ_NP_610898-MLA107727314401_022026-F.jpg",
+      "growth": 150,
+      "affiliate_link": "https://shopee.com.br/drone-4k?aff_id=12345"
+    },
+    {
+      "id": "12",
+      "name": "Luminária LED Inteligente RGB",
+      "platform": "Shopee",
+      "category": "Casa",
+      "price_current": 89.90,
+      "image_url": "https://http2.mlstatic.com/D_NQ_NP_860437-MLA99700923002_122025-F.jpg",
+      "growth": 120,
+      "affiliate_link": "https://shopee.com.br/luminaria-rgb?aff_id=12345"
+    },
+    {
+      "id": "13",
+      "name": "Fone Bluetooth TWS Pro",
+      "platform": "Mercado Livre",
+      "category": "Eletrônicos",
+      "price_current": 79.90,
+      "image_url": "https://images-na.ssl-images-amazon.com/images/I/71Zf7qG5cXL._AC_SL1500_.jpg",
+      "growth": 95,
+      "affiliate_link": "https://mercadolivre.com.br/fone-tws?aff_id=12345"
+    },
+    {
+      "id": "14",
+      "name": "Relógio Smartwatch Fitness",
+      "platform": "Shopee",
+      "category": "Acessórios",
+      "price_current": 149.00,
+      "image_url": "https://http2.mlstatic.com/D_NQ_NP_2X7223-MLA53283220801_012023-F.jpg",
+      "growth": 85,
+      "affiliate_link": "https://shopee.com.br/smartwatch?aff_id=12345"
+    },
+    {
+      "id": "15",
+      "name": "Power Bank 20000mAh",
+      "platform": "Amazon",
+      "category": "Eletrônicos",
+      "price_current": 129.00,
+      "image_url": "https://images-na.ssl-images-amazon.com/images/I/71h8Q2B2pJL._AC_SL1500_.jpg",
+      "growth": 70,
+      "affiliate_link": "https://amazon.com.br/powerbank?tag=seutag-20"
+    }
+  ],
+  "last_updated": "2026-05-30T17:00:00.000Z"
+}

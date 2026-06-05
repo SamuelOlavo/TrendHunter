@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trending - Trend Hunter</title>
+    <link rel="icon" type="image/svg+xml"
+        href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='grad' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' style='stop-color:%23d4ff3f'/%3E%3Cstop offset='100%25' style='stop-color:%23b8e600'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23grad)'/%3E%3Cg transform='translate(6,6)'%3E%3Crect x='2' y='2' width='16' height='16' rx='3' fill='%23000' opacity='0.9'/%3E%3Crect x='4' y='6' width='12' height='1.5' fill='%23d4ff3f'/%3E%3Crect x='4' y='9' width='12' height='1.5' fill='%23d4ff3f'/%3E%3Crect x='4' y='12' width='9' height='1.5' fill='%23d4ff3f'/%3E%3Cpath d='M13 13l2.5-2.5 2.5 2.5-2.5 2.5-2.5-2.5z' fill='%23d4ff3f'/%3E%3C/g%3E%3C/svg%3E">
+    <link href="./output.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+
+<body class="bg-[#0f0f0f] text-white font-sans min-h-screen">
+
+    <!-- Header -->
+    <nav class="flex justify-between items-center p-6 max-w-7xl mx-auto border-b border-white/10">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 bg-[#d4ff3f] rounded-lg flex items-center justify-center">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M3 3h18v18H3V3zm16 16V5H5v14h14z" fill="#000" />
+                    <path d="M7 7h10v2H7V7zm0 4h10v2H7v-2zm0 4h6v2H7v-2z" fill="#000" />
+                    <path d="M15 13l3-3 3 3-3 3-3-3z" fill="#000" />
+                </svg>
+            </div>
+            <div class="flex items-baseline gap-1">
+                <span class="font-bold text-2xl text-white">Trend</span>
+                <span class="font-bold text-2xl text-[#d4ff3f]"> Hunter</span>
+            </div>
+        </div>
+        <a href="index.html" class="text-gray-400 hover:text-white transition">
+            <i class="fa-solid fa-home"></i> Início
+        </a>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 py-8">
+
+        <!-- Header Section -->
+        <div class="text-center mb-12">
+            <h1 class="text-4xl md:text-5xl font-bold mb-4">
+                📊 <span class="text-[#d4ff3f]">Trending</span> Diário
+            </h1>
+            <p class="text-gray-400 text-lg">Descubra os produtos mais quentes do mercado brasileiro</p>
+            <p id="lastUpdated" class="text-sm text-gray-500 mt-2"></p>
+        </div>
+
+        <!-- Loading State -->
+        <div id="loading" class="text-center py-20">
+            <div
+                class="inline-block animate-spin rounded-full h-12 w-12 border-4 border-[#d4ff3f] border-t-transparent">
+            </div>
+            <p class="text-gray-400 mt-4">Carregando dados...</p>
+        </div>
+
+        <!-- Error State -->
+        <div id="error" class="hidden text-center py-20">
+            <div class="bg-red-500/10 border border-red-500/30 rounded-2xl p-8 max-w-md mx-auto">
+                <i class="fa-solid fa-exclamation-triangle text-red-400 text-4xl mb-4"></i>
+                <h3 class="text-xl font-bold mb-2">Erro ao carregar dados</h3>
+                <p id="errorMessage" class="text-gray-400"></p>
+                <button onclick="loadData()"
+                    class="mt-4 bg-red-500 text-white px-6 py-2 rounded-lg hover:bg-red-600 transition">
+                    Tentar novamente
+                </button>
+            </div>
+        </div>
+
+        <!-- Content -->
+        <div id="content" class="hidden space-y-8">
+
+            <!-- Top 10 Produtos por Frequência -->
+            <section class="bg-[#1a1a1a] rounded-3xl p-6 md:p-8 border border-white/5">
+                <div class="flex items-center gap-3 mb-6">
+                    <div class="w-12 h-12 bg-orange-500/20 rounded-xl flex items-center justify-center">
+                        <i class="fa-solid fa-fire text-orange-500 text-2xl"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-2xl font-bold">🔥 Top 10 Produtos por Frequência</h2>
+                        <p class="text-gray-500 text-sm">Produtos que aparecem com mais frequência nos rankings</p>
+                    </div>
+                </div>
+                <div id="topFrequency" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                </div>
+            </section>
+
+            <!-- Top 10 Quedas de Preço -->
+            <section class="bg-[#1a1a1a] rounded-3xl p-6 md:p-8 border border-white/5">
+                <div class="flex items-center gap-3 mb-6">
+                    <div class="w-12 h-12 bg-green-500/20 rounded-xl flex items-center justify-center">
+                        <i class="fa-solid fa-chart-line text-green-500 text-2xl"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-2xl font-bold">📉 Top 10 Quedas de Preço</h2>
+                        <p class="text-gray-500 text-sm">Maiores descontos e oportunidades de compra</p>
+                    </div>
+                </div>
+                <div id="priceDrops" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
+            </section>
+
+            <!-- Produtos Emergentes -->
+            <section class="bg-[#1a1a1a] rounded-3xl p-6 md:p-8 border border-white/5">
+                <div class="flex items-center gap-3 mb-6">
+                    <div class="w-12 h-12 bg-blue-500/20 rounded-xl flex items-center justify-center">
+                        <i class="fa-solid fa-rocket text-blue-500 text-2xl"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-2xl font-bold">🚀 Produtos Emergentes</h2>
+                        <p class="text-gray-500 text-sm">Novos produtos em ascensão nos rankings</p>
+                    </div>
+                </div>
+                <div id="emerging" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
+            </section>
+
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-[#121212] border-t border-white/5 mt-20 py-8">
+        <div class="max-w-7xl mx-auto px-4 text-center">
+            <p class="text-gray-500 text-sm">
+                &copy; 2026 Trend Hunter. Todos os direitos reservados.
+            </p>
+        </div>
+    </footer>
+
+    <script>
+        // Carregar dados da API
+        async function loadData() {
+            const loading = document.getElementById('loading');
+            const error = document.getElementById('error');
+            const content = document.getElementById('content');
+            const errorMessage = document.getElementById('errorMessage');
+
+            // Reset states
+            loading.classList.remove('hidden');
+            error.classList.add('hidden');
+            content.classList.add('hidden');
+
+            try {
+                const response = await fetch('/api/trending');
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || 'Erro ao carregar dados');
+                }
+
+                // Hide loading, show content
+                loading.classList.add('hidden');
+                content.classList.remove('hidden');
+
+                // Update last updated
+                if (data.last_updated) {
+                    const date = new Date(data.last_updated);
+                    document.getElementById('lastUpdated').textContent =
+                        `Última atualização: ${date.toLocaleDateString('pt-BR')} às ${date.toLocaleTimeString('pt-BR')}`;
+                } else if (data.message) {
+                    document.getElementById('lastUpdated').textContent = data.message;
+                }
+
+                // Render sections
+                renderTopFrequency(data.top_frequency || []);
+                renderPriceDrops(data.price_drops || []);
+                renderEmerging(data.emerging || []);
+
+            } catch (err) {
+                console.error('Erro:', err);
+                loading.classList.add('hidden');
+                error.classList.remove('hidden');
+                errorMessage.textContent = err.message;
+            }
+        }
+
+        // Render Top 10 Produtos por Frequência
+        function renderTopFrequency(products) {
+            const container = document.getElementById('topFrequency');
+
+            if (products.length === 0) {
+                container.innerHTML = '<p class="text-gray-500 text-center py-8 col-span-full">Nenhum produto disponível</p>';
+                return;
+            }
+
+            container.innerHTML = products.map((product, index) => `
+                <div class="bg-[#0f0f0f] rounded-xl border border-white/5 hover:border-[#d4ff3f]/30 transition p-4">
+                    <div class="flex items-center gap-3 mb-3">
+                        <div class="w-8 h-8 bg-orange-500 rounded-full flex items-center justify-center font-bold text-black text-sm flex-shrink-0">
+                            ${index + 1}
+                        </div>
+                        <div class="w-16 h-16 flex-shrink-0 bg-white rounded-lg overflow-hidden flex items-center justify-center">
+                            <img src="${product.image_url || 'https://via.placeholder.com/80'}" 
+                                 alt="${product.name}" 
+                                 class="w-full h-full object-contain p-1"
+                                 onerror="this.src='https://via.placeholder.com/80'">
+                        </div>
+                    </div>
+                    <h3 class="font-bold text-sm leading-tight mb-2 line-clamp-2">${product.name}</h3>
+                    <div class="flex items-center gap-2 text-xs text-gray-400 mb-3">
+                        <span class="bg-[#1a1a1a] px-2 py-1 rounded">${product.platform || 'N/A'}</span>
+                        <span class="truncate">${product.category || 'Sem categoria'}</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <p class="text-[#d4ff3f] font-bold text-lg">R$ ${formatPrice(product.price_current || product.price)}</p>
+                            ${product.frequency ? `<p class="text-gray-500 text-xs">${product.frequency} aparições</p>` : ''}
+                        </div>
+                        <a href="${product.affiliate_link || product.url || `/go/${product.id}`}" target="_blank" rel="noopener noreferrer"
+                           class="bg-[#d4ff3f] text-black px-3 py-2 rounded-lg font-bold hover:bg-white transition text-xs whitespace-nowrap">
+                            Ver
+                        </a>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Render Top 10 Quedas de Preço
+        function renderPriceDrops(products) {
+            const container = document.getElementById('priceDrops');
+
+            if (products.length === 0) {
+                container.innerHTML = '<p class="text-gray-500 text-center py-8 col-span-full">Nenhum produto disponível</p>';
+                return;
+            }
+
+            container.innerHTML = products.map((product, index) => {
+                const dropPercentage = product.drop_percentage || product.porcentagem_queda || 0;
+                return `
+                <div class="bg-[#0f0f0f] rounded-xl border border-white/5 hover:border-green-500/30 transition p-4">
+                    <div class="flex items-center gap-3 mb-3">
+                        <div class="w-8 h-8 bg-green-500 rounded-full flex items-center justify-center font-bold text-black text-sm flex-shrink-0">
+                            ${index + 1}
+                        </div>
+                        <div class="w-16 h-16 flex-shrink-0 bg-white rounded-lg overflow-hidden flex items-center justify-center">
+                            <img src="${product.image_url || 'https://via.placeholder.com/80'}" 
+                                 alt="${product.name}" 
+                                 class="w-full h-full object-contain p-1"
+                                 onerror="this.src='https://via.placeholder.com/80'">
+                        </div>
+                    </div>
+                    <h3 class="font-bold text-sm leading-tight mb-2 line-clamp-2">${product.name}</h3>
+                    <div class="flex items-center gap-2 text-xs text-gray-400 mb-3">
+                        <span class="bg-[#1a1a1a] px-2 py-1 rounded">${product.platform || 'N/A'}</span>
+                        <span class="truncate">${product.category || 'Sem categoria'}</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <p class="text-green-500 font-bold text-lg">-${dropPercentage}%</p>
+                            <p class="text-gray-500 text-xs">
+                                <span class="line-through">R$ ${formatPrice(product.price_old || product.price_original)}</span>
+                                <span class="ml-2">R$ ${formatPrice(product.price_current || product.price)}</span>
+                            </p>
+                        </div>
+                        <a href="${product.affiliate_link || product.url || `/go/${product.id}`}" target="_blank" rel="noopener noreferrer"
+                           class="bg-green-500 text-black px-3 py-2 rounded-lg font-bold hover:bg-green-600 transition text-xs whitespace-nowrap">
+                            Ver
+                        </a>
+                    </div>
+                </div>
+            `}).join('');
+        }
+
+        // Render Produtos Emergentes
+        function renderEmerging(products) {
+            const container = document.getElementById('emerging');
+
+            if (products.length === 0) {
+                container.innerHTML = '<p class="text-gray-500 text-center py-8 col-span-full">Nenhum produto disponível</p>';
+                return;
+            }
+
+            container.innerHTML = products.map((product, index) => `
+                <div class="bg-[#0f0f0f] rounded-xl border border-white/5 hover:border-blue-500/30 transition p-4">
+                    <div class="flex items-center gap-3 mb-3">
+                        <div class="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center font-bold text-black text-sm flex-shrink-0">
+                            ${index + 1}
+                        </div>
+                        <div class="w-16 h-16 flex-shrink-0 bg-white rounded-lg overflow-hidden flex items-center justify-center">
+                            <img src="${product.image_url || 'https://via.placeholder.com/80'}" 
+                                 alt="${product.name}" 
+                                 class="w-full h-full object-contain p-1"
+                                 onerror="this.src='https://via.placeholder.com/80'">
+                        </div>
+                    </div>
+                    <h3 class="font-bold text-sm leading-tight mb-2 line-clamp-2">${product.name}</h3>
+                    <div class="flex items-center gap-2 text-xs text-gray-400 mb-3">
+                        <span class="bg-[#1a1a1a] px-2 py-1 rounded">${product.platform || 'N/A'}</span>
+                        <span class="truncate">${product.category || 'Sem categoria'}</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <p class="text-[#d4ff3f] font-bold text-lg">R$ ${formatPrice(product.price_current || product.price)}</p>
+                            ${product.growth ? `<p class="text-blue-400 text-xs">+${product.growth}% crescimento</p>` : ''}
+                        </div>
+                        <a href="${product.affiliate_link || product.url || `/go/${product.id}`}" target="_blank" rel="noopener noreferrer"
+                           class="bg-blue-500 text-white px-3 py-2 rounded-lg font-bold hover:bg-blue-600 transition text-xs whitespace-nowrap">
+                            Ver
+                        </a>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Format price
+        function formatPrice(price) {
+            if (!price) return '0,00';
+            return parseFloat(price).toFixed(2).replace('.', ',');
+        }
+
+        // Load data on page load
+        document.addEventListener('DOMContentLoaded', loadData);
+    </script>
+
+</body>
+
+</html>
