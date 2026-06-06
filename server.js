@@ -1056,6 +1056,150 @@ app.get("/api/trending", async (req, res) => {
   }
 });
 
+// Endpoint para top 3 produtos do dia
+app.get("/api/top-products", async (req, res) => {
+  try {
+    if (!supabase) {
+      return res.status(503).json({
+        error: "Serviço de banco de dados não disponível",
+        message: "Supabase não está conectado",
+      });
+    }
+
+    console.log("Buscando top produtos das 3 plataformas...");
+
+    let allData = [];
+
+    // Buscar dados de products_trend (Mercado Livre e Amazon) - aumentar limite
+    const { data: productsData, error: productsError } = await supabase
+      .from("products_trend")
+      .select("*")
+      .order("scraped_at", { ascending: false })
+      .limit(200);
+
+    if (!productsError && productsData) {
+      console.log(
+        `Encontrados ${productsData.length} produtos em products_trend`,
+      );
+
+      // Logar plataformas disponíveis em detalhes
+      const platforms = [...new Set(productsData.map((p) => p.platform))];
+      console.log("Plataformas em products_trend:", platforms);
+
+      // Contar produtos por plataforma
+      platforms.forEach((platform) => {
+        const count = productsData.filter(
+          (p) => p.platform === platform,
+        ).length;
+        console.log(`  ${platform}: ${count} produtos`);
+      });
+
+      allData = allData.concat(productsData);
+    } else {
+      console.error("Erro ao buscar products_trend:", productsError);
+    }
+
+    // Buscar dados da Shopee - aumentar limite
+    const { data: shopeeData, error: shopeeError } = await supabase
+      .from("shopee_trend")
+      .select("*")
+      .order("scraped_at", { ascending: false })
+      .limit(200);
+
+    if (!shopeeError && shopeeData) {
+      console.log(`Encontrados ${shopeeData.length} produtos em shopee_trend`);
+
+      const shopeeFormatted = shopeeData.map((item) => ({
+        id: item.id,
+        platform: "Shopee",
+        name: item.name,
+        category: item.category,
+        ranking: (item.sales || 0) * (item.rating_star || 0),
+        price_current: item.price,
+        image_url: item.image_url,
+        url: item.url_product,
+        scraped_at: item.scraped_at,
+        data: item.data,
+        sales: item.sales,
+        rating_star: item.rating_star,
+        commission: item.commission,
+      }));
+      allData = allData.concat(shopeeFormatted);
+    } else {
+      console.error("Erro ao buscar shopee_trend:", shopeeError);
+    }
+
+    console.log(`Total de produtos combinados: ${allData.length}`);
+
+    // Logar plataformas finais
+    const finalPlatforms = [...new Set(allData.map((p) => p.platform))];
+    console.log("Plataformas finais disponíveis:", finalPlatforms);
+
+    // Separar por plataforma para garantir representação
+    const mlProducts = allData.filter(
+      (p) => p.platform && p.platform.toLowerCase().includes("mercado"),
+    );
+    const amazonProducts = allData.filter(
+      (p) => p.platform && p.platform.toLowerCase().includes("amazon"),
+    );
+    const shopeeProducts = allData.filter((p) => p.platform === "Shopee");
+
+    console.log(
+      `Produtos por plataforma - ML: ${mlProducts.length}, Amazon: ${amazonProducts.length}, Shopee: ${shopeeProducts.length}`,
+    );
+
+    // Ordenar cada lista por ranking (menor ranking = melhor)
+    mlProducts.sort((a, b) => (a.ranking || 999) - (b.ranking || 999));
+    amazonProducts.sort((a, b) => (a.ranking || 999) - (b.ranking || 999));
+    shopeeProducts.sort((a, b) => (a.ranking || 999) - (b.ranking || 999));
+
+    // Pegar o melhor de cada plataforma (se disponível)
+    const topProducts = [];
+    const usedIds = new Set();
+
+    if (mlProducts.length > 0) {
+      topProducts.push(mlProducts[0]);
+      usedIds.add(mlProducts[0].id);
+    }
+    if (amazonProducts.length > 0) {
+      topProducts.push(amazonProducts[0]);
+      usedIds.add(amazonProducts[0].id);
+    }
+    if (shopeeProducts.length > 0) {
+      topProducts.push(shopeeProducts[0]);
+      usedIds.add(shopeeProducts[0].id);
+    }
+
+    // Se não tiver 3 produtos, completar com os melhores ranking geral
+    if (topProducts.length < 3) {
+      const remainingProducts = allData
+        .filter((p) => !usedIds.has(p.id))
+        .sort((a, b) => (a.ranking || 999) - (b.ranking || 999))
+        .slice(0, 3 - topProducts.length);
+
+      topProducts.push(...remainingProducts);
+    }
+
+    // Ordenar final por ranking
+    topProducts.sort((a, b) => (a.ranking || 999) - (b.ranking || 999));
+
+    console.log("Top produtos finais:");
+    topProducts.forEach((p, i) => {
+      console.log(
+        `  ${i + 1}. ${p.platform} - ${p.name} - Ranking: ${p.ranking}`,
+      );
+    });
+
+    res.json({
+      data: topProducts,
+      count: topProducts.length,
+    });
+  } catch (error) {
+    console.error("Erro ao buscar top produtos:", error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Endpoint para tracking de cliques e redirecionamento
 app.get("/go/:id", async (req, res) => {
   try {
@@ -1123,6 +1267,44 @@ app.get("/go/:id", async (req, res) => {
   } catch (error) {
     console.error("Erro no tracking de clique:", error);
     res.status(500).json({ error: "Erro ao processar clique" });
+  }
+});
+
+// Endpoint para tracking de cliques em oportunidades (com URL codificada)
+app.get("/go-opportunity/:encodedUrl", async (req, res) => {
+  try {
+    const { encodedUrl } = req.params;
+
+    if (!supabase) {
+      console.error("Supabase não conectado, redirecionando sem tracking");
+      return res.redirect(decodeURIComponent(encodedUrl));
+    }
+
+    // Decodificar a URL
+    const targetUrl = decodeURIComponent(encodedUrl);
+
+    // Extrair informações básicas da URL para tracking
+    const clickData = {
+      product_id: null, // Oportunidades não têm ID
+      product_name: "Oportunidade de Preço",
+      platform: "Multi-Source",
+      category: "Oportunidade",
+      url: targetUrl,
+      referrer: req.headers.referer || null,
+      user_agent: req.headers["user-agent"] || null,
+      ip_address: req.ip || req.connection.remoteAddress,
+    };
+
+    await supabase.from("click_tracking").insert(clickData);
+
+    console.log(`Clique em oportunidade registrado: ${targetUrl}`);
+
+    // Redirecionar para a URL do produto
+    res.redirect(targetUrl);
+  } catch (error) {
+    console.error("Erro no tracking de oportunidade:", error);
+    // Em caso de erro, ainda redireciona para a URL
+    res.redirect(decodeURIComponent(req.params.encodedUrl));
   }
 });
 

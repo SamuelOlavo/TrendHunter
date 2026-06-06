@@ -200,38 +200,181 @@
         </div>
     </div>
 
-    <section class="max-w-4xl mx-auto py-20 px-6">
-        <div class="bg-white text-black p-8 rounded-3xl shadow-2xl shadow-[#d4ff3f]/10">
+    <section class="max-w-6xl mx-auto py-4 px-6">
+        <div class=" bg-white text-black p-8 rounded-3xl shadow-2xl shadow-[#d4ff3f]/10">
             <div class="flex justify-between items-center border-b pb-4 mb-6">
-                <h3 class="text-xl font-bold">🔥 Top 3 mais vendidos da semana</h3>
-                <span class="text-gray-400 text-xs">Multi-Source: Mercado Livre + Amazon + Shoppe</span>
+                <h3 class="text-xl font-bold">🔥 Top 3 mais vendidos do dia</h3>
+                <span class="text-gray-400 text-xs">Multi-Source: Mercado Livre + Amazon + Shopee</span>
             </div>
 
-            <div
-                class="flex flex-col sm:flex-row items-center gap-4 mb-8 p-4 hover:bg-gray-50 rounded-2xl transition border border-transparent hover:border-gray-200">
-                <img src="https://http2.mlstatic.com/D_NQ_NP_610898-MLA107727314401_022026-F.jpg"
-                    class="w-20 h-20 sm:w-24 sm:h-24 object-contain" alt="Chaleira">
-                <div class="flex-1">
-                    <span class="bg-yellow-400 text-[10px] font-bold px-2 py-1 rounded">#1 no Ranking</span>
-                    <h4 class="font-bold text-lg mt-1">Chaleira Elétrica Atacama 1,8l - Unitermi</h4>
-                    <p class="text-green-600 font-bold text-xl">R$ 40,30</p>
+            <div id="topProductsContainer">
+                <div class="text-center text-gray-400 py-8">
+                    <i class="fas fa-spinner fa-spin text-2xl mb-2"></i>
+                    <p>Carregando produtos...</p>
                 </div>
-                <button class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-semibold">Ver Produto</button>
-            </div>
-
-            <div
-                class="flex flex-col sm:flex-row items-center gap-4 p-4 hover:bg-gray-50 rounded-2xl transition border border-transparent hover:border-gray-200">
-                <img src="https://http2.mlstatic.com/D_NQ_NP_860437-MLA99700923002_122025-F.jpg"
-                    class="w-20 h-20 sm:w-24 sm:h-24 object-contain" alt="Ventilador">
-                <div class="flex-1">
-                    <span class="bg-yellow-400 text-[10px] font-bold px-2 py-1 rounded">#2 no Ranking</span>
-                    <h4 class="font-bold text-lg mt-1">Ventilador de Mesa 30cm Mondial 60W</h4>
-                    <p class="text-green-600 font-bold text-xl">R$ 114,90</p>
-                </div>
-                <button class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-semibold">Ver Produto</button>
             </div>
         </div>
     </section>
+
+    <script>
+        // Função para obter cor da plataforma
+        function getPlatformColor(platform) {
+            if (!platform) return 'bg-gray-500';
+            const platformLower = platform.toLowerCase();
+            if (platformLower.includes('mercado')) return 'bg-yellow-500';
+            if (platformLower.includes('amazon')) return 'bg-orange-500';
+            if (platformLower.includes('shopee')) return 'bg-red-500';
+            return 'bg-gray-500';
+        }
+
+        // Carregar top produtos do dia
+        async function loadTopProducts() {
+            try {
+                const response = await fetch('/api/top-products');
+                const result = await response.json();
+
+                console.log('Resposta da API:', result);
+
+                if (!result.data || result.data.length === 0) {
+                    document.getElementById('topProductsContainer').innerHTML = `
+                        <div class="text-center text-gray-400 py-8">
+                            <i class="fas fa-box-open text-2xl mb-2"></i>
+                            <p>Nenhum produto encontrado</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                const products = result.data;
+                const container = document.getElementById('topProductsContainer');
+
+                console.log('Produtos a renderizar:', products.map(p => `${p.platform} - ${p.name}`));
+
+                container.innerHTML = products.map((product, index) => {
+                    const rank = index + 1;
+                    const imageUrl = product.image_url || 'https://via.placeholder.com/100?text=Produto';
+                    const price = parseFloat(product.price_current || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 });
+                    const productName = product.name || 'Produto sem nome';
+                    const platform = product.platform || 'Plataforma';
+                    const platformColor = getPlatformColor(platform);
+
+                    return `
+                        <div class="flex flex-col sm:flex-row items-center gap-4 ${index > 0 ? 'mt-4' : 'mb-4'} p-4 hover:bg-gray-50 rounded-2xl transition border border-transparent hover:border-gray-200">
+                            <img src="${imageUrl}" class="w-20 h-20 sm:w-24 sm:h-24 object-contain" alt="${productName}" onerror="this.src='https://via.placeholder.com/100?text=Produto'">
+                            <div class="flex-1">
+                                <div class="flex items-center gap-2 mb-1">
+                                    <span class="bg-yellow-400 text-[10px] font-bold px-2 py-1 rounded"> 1º no Ranking</span>
+                                    <span class="${platformColor} text-[10px] font-bold px-2 py-1 rounded text-white">${platform}</span>
+                                </div>
+                                <h4 class="font-bold text-lg mt-1 line-clamp-2">${productName}</h4>
+                                <p class="text-green-600 font-bold text-xl">R$ ${price}</p>
+                                <p class="text-xs text-gray-500 mt-1">${product.category || 'Sem categoria'}</p>
+                            </div>
+                            <a href="/go/${product.id}" target="_blank" rel="noopener" class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-blue-700 transition">
+                                Ver Produto
+                            </a>
+                        </div>
+                    `;
+                }).join('');
+            } catch (error) {
+                console.error('Erro ao carregar produtos:', error);
+                document.getElementById('topProductsContainer').innerHTML = `
+                    <div class="text-center text-red-400 py-8">
+                        <i class="fas fa-exclamation-triangle text-2xl mb-2"></i>
+                        <p>Erro ao carregar produtos</p>
+                    </div>
+                `;
+            }
+        }
+
+        // Carregar produtos quando a página carregar
+        document.addEventListener('DOMContentLoaded', loadTopProducts);
+    </script>
+
+    <section class="max-w-6xl mx-auto py-5 px-6">
+        <div class="bg-white text-black p-8 rounded-3xl shadow-2xl shadow-[#d4ff3f]/10">
+            <div class="flex justify-between items-center border-b pb-4 mb-6">
+                <h3 class="text-xl font-bold">📉 Oportunidades de Preço</h3>
+                <span class="text-gray-400 text-xs">Maiores quedas de preço do dia</span>
+            </div>
+
+            <div id="opportunitiesContainer">
+                <div class="text-center text-gray-400 py-8">
+                    <i class="fas fa-spinner fa-spin text-2xl mb-2"></i>
+                    <p>Carregando oportunidades...</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <script>
+        // Carregar oportunidades de preço
+        async function loadOpportunities() {
+            try {
+                const response = await fetch('/api/opportunities');
+                const result = await response.json();
+
+                console.log('Resposta da API opportunities:', result);
+
+                if (!result.data || result.data.length === 0) {
+                    document.getElementById('opportunitiesContainer').innerHTML = `
+                        <div class="text-center text-gray-400 py-8">
+                            <i class="fas fa-box-open text-2xl mb-2"></i>
+                            <p>Nenhuma oportunidade encontrada</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                // Mostrar todas as oportunidades disponíveis
+                const opportunities = result.data;
+                const container = document.getElementById('opportunitiesContainer');
+
+                container.innerHTML = opportunities.map((opp, index) => {
+                    const imageUrl = opp.image_url || 'https://via.placeholder.com/100?text=Produto';
+                    const priceOld = parseFloat(opp.preco_anterior || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 });
+                    const priceNew = parseFloat(opp.preco_novo || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 });
+                    const dropPercent = Math.abs(parseFloat(opp.porcentagem_queda || 0)).toFixed(1);
+                    const savings = (parseFloat(opp.preco_anterior || 0) - parseFloat(opp.preco_novo || 0)).toLocaleString('pt-BR', { minimumFractionDigits: 2 });
+                    const platform = opp.platform || 'Plataforma';
+                    const platformColor = getPlatformColor(platform);
+
+                    return `
+                        <div class="flex flex-col sm:flex-row items-center gap-4 ${index > 0 ? 'mt-4' : 'mb-4'} p-4 hover:bg-gray-50 rounded-2xl transition border border-transparent hover:border-gray-200">
+                            <img src="${imageUrl}" class="w-20 h-20 sm:w-24 sm:h-24 object-contain" alt="${opp.name}" onerror="this.src='https://via.placeholder.com/100?text=Produto'">
+                            <div class="flex-1">
+                                <div class="flex items-center gap-2 mb-1">
+                                    <span class="bg-red-500 text-[10px] font-bold px-2 py-1 rounded text-white">-${dropPercent}%</span>
+                                    <span class="${platformColor} text-[10px] font-bold px-2 py-1 rounded text-white">${platform}</span>
+                                </div>
+                                <h4 class="font-bold text-lg mt-1 line-clamp-2">${opp.name}</h4>
+                                <div class="flex items-center gap-2 mt-1">
+                                    <span class="text-gray-400 text-sm line-through">R$ ${priceOld}</span>
+                                    <span class="text-green-600 font-bold text-lg">R$ ${priceNew}</span>
+                                </div>
+                                <p class="text-xs text-green-500 mt-1">Economia: R$ ${savings}</p>
+                            </div>
+                            <a href="/go-opportunity/${encodeURIComponent(opp.url)}" target="_blank" rel="noopener" class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-blue-700 transition">
+                                Ver Oferta
+                            </a>
+                        </div>
+                    `;
+                }).join('');
+            } catch (error) {
+                console.error('Erro ao carregar oportunidades:', error);
+                document.getElementById('opportunitiesContainer').innerHTML = `
+                    <div class="text-center text-red-400 py-8">
+                        <i class="fas fa-exclamation-triangle text-2xl mb-2"></i>
+                        <p>Erro ao carregar oportunidades</p>
+                    </div>
+                `;
+            }
+        }
+
+        // Carregar oportunidades quando a página carregar
+        document.addEventListener('DOMContentLoaded', loadOpportunities);
+    </script>
+
     <section class="py-20 px-6 max-w-7xl mx-auto">
         <div class="text-center mb-16">
             <h2 class="text-4xl font-bold mb-4" id="Funcionalidades">O Dashboard do <span
