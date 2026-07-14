@@ -1336,6 +1336,234 @@ app.get("/api/click-stats", async (req, res) => {
   }
 });
 
+// --- NOVOS ENDPOINTS: Watchlist, WhatsApp, Comparação, Leads ---
+
+// POST /api/subscribe — salvar lead no Supabase
+app.post("/api/subscribe", async (req, res) => {
+  try {
+    const { email, nome, origem } = req.body;
+    if (!email) return res.status(400).json({ error: "Email é obrigatório" });
+    const { data, error } = await supabase
+      .from("leads")
+      .upsert({ email, nome: nome || null, origem: origem || "landing" }, { onConflict: "email" })
+      .select();
+    if (error) throw error;
+    res.json({ data, message: "Inscrição realizada com sucesso!" });
+  } catch (error) {
+    console.error("Erro subscribe:", error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// POST /api/watchlist — adicionar produto à watchlist
+app.post("/api/watchlist", async (req, res) => {
+  try {
+    if (!supabase) return res.status(503).json({ error: "Banco não disponível" });
+    const { user_email, product_id, product_name, platform, category, price_current } = req.body;
+    if (!user_email || !product_id) return res.status(400).json({ error: "Email e product_id obrigatórios" });
+    const { data, error } = await supabase
+      .from("watchlist")
+      .upsert(
+        { user_email, product_id, product_name, platform, category, price_when_added: price_current },
+        { onConflict: "user_email,product_id" }
+      )
+      .select();
+    if (error) throw error;
+    res.json({ data, message: "Produto adicionado à watchlist" });
+  } catch (error) {
+    console.error("Erro watchlist add:", error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// GET /api/watchlist?email=X — listar watchlist do usuário
+app.get("/api/watchlist", async (req, res) => {
+  try {
+    if (!supabase) return res.status(503).json({ error: "Banco não disponível" });
+    const { email } = req.query;
+    if (!email) return res.status(400).json({ error: "Email é obrigatório" });
+    const { data, error } = await supabase
+      .from("watchlist")
+      .select("*")
+      .eq("user_email", email)
+      .order("created_at", { ascending: false });
+    if (error) throw error;
+    res.json({ data: data || [] });
+  } catch (error) {
+    console.error("Erro watchlist get:", error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// DELETE /api/watchlist/:id — remover da watchlist
+app.delete("/api/watchlist/:id", async (req, res) => {
+  try {
+    if (!supabase) return res.status(503).json({ error: "Banco não disponível" });
+    const { id } = req.params;
+    const { error } = await supabase.from("watchlist").delete().eq("id", id);
+    if (error) throw error;
+    res.json({ message: "Removido da watchlist" });
+  } catch (error) {
+    console.error("Erro watchlist delete:", error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// GET /api/watchlist/alerts?email=X — verificar alertas de preço na watchlist
+app.get("/api/watchlist/alerts", async (req, res) => {
+  try {
+    if (!supabase) return res.status(503).json({ error: "Banco não disponível" });
+    const { email } = req.query;
+    if (!email) return res.status(400).json({ error: "Email é obrigatório" });
+    const { data: watchlist, error: wError } = await supabase
+      .from("watchlist")
+      .select("*")
+      .eq("user_email", email);
+    if (wError) throw wError;
+    const alerts = [];
+    for (const item of watchlist || []) {
+      const { data: prod } = await supabase
+        .from("products_trend")
+        .select("price_current, name, scraped_at")
+        .eq("id", item.product_id)
+        .order("scraped_at", { ascending: false })
+        .limit(1);
+      if (prod && prod.length > 0) {
+        const current = parseFloat(prod[0].price_current);
+        const original = parseFloat(item.price_when_added);
+        if (current < original) {
+          alerts.push({ ...item, current_price: current, drop_pct: ((original - current) / original * 100).toFixed(1), savings: (original - current).toFixed(2) });
+        }
+      }
+      const { data: shop } = await supabase
+        .from("shopee_trend")
+        .select("price, scraped_at")
+        .eq("id", item.product_id)
+        .order("scraped_at", { ascending: false })
+        .limit(1);
+      if (shop && shop.length > 0 && !prod?.length) {
+        const current = parseFloat(shop[0].price);
+        const original = parseFloat(item.price_when_added);
+        if (current < original) {
+          alerts.push({ ...item, current_price: current, drop_pct: ((original - current) / original * 100).toFixed(1), savings: (original - current).toFixed(2) });
+        }
+      }
+    }
+    res.json({ data: alerts, count: alerts.length });
+  } catch (error) {
+    console.error("Erro watchlist alerts:", error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// GET /api/whatsapp-template/:id — gerar texto formatado para WhatsApp
+app.get("/api/whatsapp-template/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+    let product = null;
+    const { data: prod } = await supabase.from("products_trend").select("*").eq("id", id).single();
+    if (prod) product = prod;
+    else {
+      const { data: shop } = await supabase.from("shopee_trend").select("*").eq("id", id).single();
+      if (shop) product = { ...shop, price_current: shop.price, platform: "Shopee" };
+    }
+    if (!product) return res.status(404).json({ error: "Produto não encontrado" });
+    const name = product.name || "Produto";
+    const platform = product.platform || "Marketplace";
+    const price = parseFloat(product.price_current || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 });
+    const url = product.url || product.url_product || `/go/${id}`;
+    const template = [
+      `🔥 *OFERTA IMPERDÍVEL!*`,
+      ``,
+      `📦 ${name}`,
+      `🏪 ${platform}`,
+      `💰 R$ ${price}`,
+      ...(product.price_old ? [`📉 De R$ ${parseFloat(product.price_old).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`] : []),
+      ...(product.porcentagem_queda ? [`📉 Desconto de ${Math.abs(parseFloat(product.porcentagem_queda)).toFixed(1)}%`] : []),
+      ``,
+      `👇 Link: ${url}`,
+      ``,
+      `📱 Grupo de promoções: [link_do_grupo]`
+    ].join("\n");
+    res.json({ template, product: { name, platform, price, url } });
+  } catch (error) {
+    console.error("Erro whatsapp template:", error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// GET /api/daily-content — pacote de conteúdo do dia para WhatsApp
+app.get("/api/daily-content", async (req, res) => {
+  try {
+    const blocks = [];
+    if (supabase) {
+      const { data: opps } = await supabase.from("vw_oportunidades_trend_new").select("*").order("porcentagem_queda", { ascending: false }).limit(5);
+      if (opps?.length) {
+        blocks.push("📊 *TOP 5 OPORTUNIDADES DO DIA*\n");
+        opps.forEach((o, i) => {
+          const p = parseFloat(o.preco_novo || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 });
+          blocks.push(`${i + 1}. ${o.name || "Produto"} — R$ ${p} (${Math.abs(parseFloat(o.porcentagem_queda || 0)).toFixed(1)}% off)`);
+        });
+      }
+      const { data: ml } = await supabase.from("products_trend").select("*").eq("platform", "Mercado Livre").order("ranking", { ascending: true }).limit(3);
+      const { data: amz } = await supabase.from("products_trend").select("*").eq("platform", "Amazon").order("ranking", { ascending: true }).limit(3);
+      const { data: shop } = await supabase.from("shopee_trend").select("*").order("sales", { ascending: false }).limit(3);
+      if (ml?.length) {
+        blocks.push("\n🟡 *TOP 3 MERCADO LIVRE*\n");
+        ml.forEach((p, i) => blocks.push(`${i + 1}. ${p.name} — R$ ${parseFloat(p.price_current || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`));
+      }
+      if (amz?.length) {
+        blocks.push("\n🟠 *TOP 3 AMAZON*\n");
+        amz.forEach((p, i) => blocks.push(`${i + 1}. ${p.name} — R$ ${parseFloat(p.price_current || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`));
+      }
+      if (shop?.length) {
+        blocks.push("\n🔴 *TOP 3 SHOPEE*\n");
+        shop.forEach((p, i) => blocks.push(`${i + 1}. ${p.name} — R$ ${parseFloat(p.price || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`));
+      }
+    }
+    blocks.push("\n🚀 *Gerado por Trend Hunter*");
+    res.json({ content: blocks.join("\n"), generated_at: new Date().toISOString() });
+  } catch (error) {
+    console.error("Erro daily content:", error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// GET /api/compare?q=keyword — comparar produto entre plataformas
+app.get("/api/compare", async (req, res) => {
+  try {
+    const { q } = req.query;
+    if (!q) return res.status(400).json({ error: "Parâmetro 'q' é obrigatório" });
+    const results = [];
+    if (supabase) {
+      const { data: prod } = await supabase
+        .from("products_trend")
+        .select("*")
+        .ilike("name", `%${q}%`)
+        .order("ranking", { ascending: true })
+        .limit(10);
+      if (prod) results.push(...prod.map(p => ({ ...p, source_table: "products_trend" })));
+      const { data: shop } = await supabase
+        .from("shopee_trend")
+        .select("*")
+        .ilike("name", `%${q}%`)
+        .order("sales", { ascending: false })
+        .limit(10);
+      if (shop) results.push(...shop.map(s => ({ ...s, source_table: "shopee_trend", platform: "Shopee", price_current: s.price })));
+    }
+    const grouped = {};
+    results.forEach(r => {
+      const key = r.platform || "desconhecido";
+      if (!grouped[key]) grouped[key] = [];
+      grouped[key].push(r);
+    });
+    res.json({ query: q, data: results, grouped, total: results.length });
+  } catch (error) {
+    console.error("Erro compare:", error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Fallback route for SPA - serve index.html for non-API routes
 app.get("*", (req, res) => {
   // Don't redirect API routes

@@ -342,6 +342,84 @@
         </div>
     </div>
 
+    <!-- Nova seção: Watchlist -->
+    <div class="bg-[#1a1a1a] border border-white/10 rounded-lg p-4 sm:p-6 mb-8">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-3">
+            <h3 class="text-base sm:text-lg font-semibold text-white flex items-center">
+                <i class="fas fa-bell text-[#d4ff3f] mr-2"></i>
+                Minha Watchlist
+                <span class="ml-2 px-2 py-1 bg-[#d4ff3f]/20 text-[#d4ff3f] text-xs rounded-full">
+                    Alertas de Preço
+                </span>
+            </h3>
+            <div class="flex items-center gap-2">
+                <input type="email" id="watchlistEmail" placeholder="Seu email"
+                    class="bg-[#0f0f0f] border border-white/10 text-white rounded px-3 py-2 text-sm w-48"
+                    value="">
+                <button id="loadWatchlistBtn"
+                    class="bg-[#d4ff3f] text-black px-3 py-2 rounded-lg hover:bg-white transition text-xs sm:text-sm font-bold">
+                    <i class="fas fa-sync-alt mr-1"></i>Carregar
+                </button>
+            </div>
+        </div>
+        <div id="watchlistContainer">
+            <div class="text-center text-gray-400 py-6">
+                <i class="fas fa-inbox text-3xl mb-3 opacity-50"></i>
+                <p>Digite seu email e clique em "Carregar" para ver seus produtos assistidos</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Nova seção: Conteúdo do Dia para WhatsApp -->
+    <div class="bg-[#1a1a1a] border border-white/10 rounded-lg p-4 sm:p-6 mb-8">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-3">
+            <h3 class="text-base sm:text-lg font-semibold text-white flex items-center">
+                <i class="fab fa-whatsapp text-green-400 mr-2"></i>
+                Conteúdo do Dia
+                <span class="ml-2 px-2 py-1 bg-green-500/20 text-green-400 text-xs rounded-full">
+                    Copiar e Colar no WhatsApp
+                </span>
+            </h3>
+            <button id="refreshDailyContent"
+                class="bg-[#d4ff3f] text-black px-3 sm:px-4 py-2 rounded-lg hover:bg-white transition text-xs sm:text-sm font-bold">
+                <i class="fas fa-sync-alt mr-1 sm:mr-2"></i>Gerar Conteúdo
+            </button>
+        </div>
+        <div id="dailyContentContainer">
+            <div class="text-center text-gray-400 py-6">
+                <i class="fas fa-spinner fa-spin text-2xl mb-3"></i>
+                <p>Carregando conteúdo do dia...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Nova seção: Comparação entre Plataformas -->
+    <div class="bg-[#1a1a1a] border border-white/10 rounded-lg p-4 sm:p-6 mb-8">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-3">
+            <h3 class="text-base sm:text-lg font-semibold text-white flex items-center">
+                <i class="fas fa-balance-scale text-blue-400 mr-2"></i>
+                Comparar Preços entre Plataformas
+                <span class="ml-2 px-2 py-1 bg-blue-500/20 text-blue-400 text-xs rounded-full">
+                    Amazon × ML × Shopee
+                </span>
+            </h3>
+        </div>
+        <div class="flex gap-2 mb-4">
+            <input type="text" id="compareSearch" placeholder="Buscar produto (ex: iPhone, Smart TV, Notebook...)"
+                class="bg-[#0f0f0f] border border-white/10 text-white rounded px-3 py-2 flex-1 text-sm">
+            <button id="compareSearchBtn"
+                class="bg-[#d4ff3f] text-black px-4 py-2 rounded-lg hover:bg-white transition text-sm font-bold">
+                <i class="fas fa-search mr-1"></i>Comparar
+            </button>
+        </div>
+        <div id="compareContainer">
+            <div class="text-center text-gray-400 py-6">
+                <i class="fas fa-store-alt text-3xl mb-3 opacity-50"></i>
+                <p>Pesquise um produto para ver preços em todas as plataformas</p>
+            </div>
+        </div>
+    </div>
+
     <script src="dashboard.js"></script>
 </body>
 

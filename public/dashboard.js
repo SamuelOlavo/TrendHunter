@@ -750,10 +750,24 @@ function updateTable(data) {
                 ${item.data}
             </td>
             <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-300">
-                <a href="${item.url}" target="_blank" rel="noopener noreferrer"
-                   class="text-[#d4ff3f] hover:text-white transition">
-                    <i class="fas fa-external-link-alt"></i>
-                </a>
+                <div class="flex items-center gap-1">
+                    <a href="${item.url}" target="_blank" rel="noopener noreferrer"
+                       class="text-[#d4ff3f] hover:text-white transition p-1" title="Abrir">
+                        <i class="fas fa-external-link-alt"></i>
+                    </a>
+                    <button onclick="addToWatchlist('${item.id}', '${item.name?.replace(/'/g, "\\'")}', '${item.platform}', '${item.category}', ${item.price_current})"
+                            class="text-blue-400 hover:text-blue-300 transition p-1" title="Assistir preço">
+                        <i class="fas fa-bell"></i>
+                    </button>
+                    <button onclick="copyWhatsAppTemplate('${item.id}')"
+                            class="text-green-400 hover:text-green-300 transition p-1" title="Copiar para WhatsApp">
+                        <i class="fab fa-whatsapp"></i>
+                    </button>
+                    <button onclick="compareProduct('${item.name?.replace(/'/g, "\\'")}')"
+                            class="text-purple-400 hover:text-purple-300 transition p-1" title="Comparar">
+                        <i class="fas fa-balance-scale"></i>
+                    </button>
+                </div>
             </td>
         `;
     tbody.appendChild(row);
@@ -779,6 +793,18 @@ function setupEventListeners() {
   document
     .getElementById("refreshOpportunities")
     .addEventListener("click", loadOpportunities);
+
+  // Watchlist
+  document.getElementById("loadWatchlistBtn").addEventListener("click", loadWatchlist);
+
+  // Daily Content
+  document.getElementById("refreshDailyContent").addEventListener("click", loadDailyContent);
+
+  // Compare
+  document.getElementById("compareSearchBtn").addEventListener("click", handleCompareSearch);
+  document.getElementById("compareSearch").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") handleCompareSearch();
+  });
 
   // Filtros dos Gráficos - Platform
   document.getElementById("platformChartAll").addEventListener("click", () => {
@@ -1034,6 +1060,274 @@ function showError(message) {
   div.className =
     "fixed top-4 right-4 bg-red-500 text-white px-6 py-3 rounded-lg shadow-lg z-50";
   div.innerHTML = `<i class="fas fa-exclamation-triangle mr-2"></i>${message}`;
+  document.body.appendChild(div);
+  setTimeout(() => div.remove(), 3000);
+}
+
+// --- WATCHLIST FUNCTIONS ---
+
+function getWatchlistEmail() {
+  let email = document.getElementById("watchlistEmail").value.trim();
+  if (!email) {
+    email = prompt("Digite seu email para gerenciar sua watchlist:");
+    if (email) document.getElementById("watchlistEmail").value = email;
+  }
+  return email;
+}
+
+async function addToWatchlist(productId, productName, platform, category, price) {
+  const email = getWatchlistEmail();
+  if (!email || !productId) return;
+
+  try {
+    const response = await fetch("/api/watchlist", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        user_email: email,
+        product_id: String(productId),
+        product_name: productName,
+        platform,
+        category,
+        price_current: price,
+      }),
+    });
+    const result = await response.json();
+    if (response.ok) {
+      showSuccess("Produto adicionado à watchlist!");
+    } else {
+      showError(result.error || "Erro ao adicionar");
+    }
+  } catch (err) {
+    showError("Erro ao conectar com o servidor");
+  }
+}
+
+async function loadWatchlist() {
+  const email = getWatchlistEmail();
+  if (!email) return;
+
+  const container = document.getElementById("watchlistContainer");
+  container.innerHTML = `<div class="text-center text-gray-400 py-6"><i class="fas fa-spinner fa-spin text-2xl mb-3"></i><p>Carregando watchlist...</p></div>`;
+
+  try {
+    const [watchRes, alertRes] = await Promise.all([
+      fetch(`/api/watchlist?email=${encodeURIComponent(email)}`),
+      fetch(`/api/watchlist/alerts?email=${encodeURIComponent(email)}`),
+    ]);
+
+    const watchData = await watchRes.json();
+    const alertData = await alertRes.json();
+    const items = watchData.data || [];
+    const alerts = alertData.data || [];
+
+    if (items.length === 0) {
+      container.innerHTML = `
+        <div class="text-center text-gray-400 py-6">
+          <i class="fas fa-inbox text-3xl mb-3 opacity-50"></i>
+          <p>Nenhum produto na watchlist ainda</p>
+          <p class="text-xs mt-2">Clique no <i class="fas fa-bell text-blue-400"></i> ao lado de um produto para adicionar</p>
+        </div>`;
+      return;
+    }
+
+    const alertIds = new Set(alerts.map((a) => a.product_id));
+
+    container.innerHTML = `
+      <div class="mb-3 flex items-center gap-2 text-sm">
+        <span class="bg-[#d4ff3f]/20 text-[#d4ff3f] px-2 py-1 rounded">${items.length} produtos</span>
+        ${alerts.length > 0 ? `<span class="bg-red-500/20 text-red-400 px-2 py-1 rounded">${alerts.length} alertas de queda!</span>` : ''}
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        ${items.map((item) => {
+          const alert = alerts.find((a) => a.product_id === item.product_id);
+          const price = parseFloat(item.price_when_added || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 });
+          return `
+            <div class="bg-[#0f0f0f] border ${alert ? 'border-red-500/30' : 'border-white/10'} rounded-lg p-3 ${alert ? 'hover:border-red-500/50' : 'hover:border-[#d4ff3f]/30'} transition">
+              <div class="flex justify-between items-start mb-2">
+                <h4 class="font-semibold text-sm text-white line-clamp-2 flex-1">${item.product_name || "Produto"}</h4>
+                <button onclick="removeFromWatchlist(${item.id})" class="text-red-400 hover:text-red-300 ml-2" title="Remover">
+                  <i class="fas fa-times"></i>
+                </button>
+              </div>
+              <div class="flex items-center gap-2 text-xs text-gray-400 mb-2">
+                <span class="platform-badge ${
+                  item.platform?.toLowerCase().includes("mercado") ? "ml-badge" :
+                  item.platform?.toLowerCase().includes("shopee") ? "shopee-badge" : "amazon-badge"
+                }">${item.platform || "N/A"}</span>
+                <span>${item.category || ""}</span>
+              </div>
+              <div class="flex justify-between items-center">
+                <span class="text-white font-bold text-sm">R$ ${price}</span>
+                ${alert ? `<span class="bg-red-500/20 text-red-400 text-xs px-2 py-1 rounded font-bold">-${alert.drop_pct}%</span>` : ''}
+              </div>
+              ${alert ? `<p class="text-green-400 text-xs mt-1">💰 Economia: R$ ${alert.savings}</p>` : ''}
+            </div>
+          `;
+        }).join("")}
+      </div>`;
+  } catch (err) {
+    container.innerHTML = `<div class="text-center text-red-400 py-6"><i class="fas fa-exclamation-triangle text-2xl mb-3"></i><p>Erro ao carregar watchlist</p></div>`;
+  }
+}
+
+async function removeFromWatchlist(id) {
+  try {
+    await fetch(`/api/watchlist/${id}`, { method: "DELETE" });
+    loadWatchlist();
+  } catch (err) {
+    showError("Erro ao remover");
+  }
+}
+
+// --- WHATSAPP TEMPLATE ---
+
+async function copyWhatsAppTemplate(productId) {
+  try {
+    const response = await fetch(`/api/whatsapp-template/${productId}`);
+    const result = await response.json();
+
+    if (!response.ok || !result.template) {
+      showError(result.error || "Erro ao gerar template");
+      return;
+    }
+
+    await navigator.clipboard.writeText(result.template);
+    showSuccess("Texto copiado! Cole no WhatsApp 📱");
+  } catch (err) {
+    showError("Erro ao copiar. Permissão de clipboard necessária.");
+  }
+}
+
+// --- DAILY CONTENT ---
+
+async function loadDailyContent() {
+  const container = document.getElementById("dailyContentContainer");
+  container.innerHTML = `<div class="text-center text-gray-400 py-6"><i class="fas fa-spinner fa-spin text-2xl mb-3"></i><p>Gerando conteúdo do dia...</p></div>`;
+
+  try {
+    const response = await fetch("/api/daily-content");
+    const result = await response.json();
+
+    if (!response.ok) {
+      container.innerHTML = `<div class="text-center text-red-400 py-6"><p>${result.error || "Erro ao gerar conteúdo"}</p></div>`;
+      return;
+    }
+
+    container.innerHTML = `
+      <div class="bg-[#0f0f0f] border border-white/10 rounded-lg p-4">
+        <div class="flex justify-between items-center mb-3">
+          <span class="text-xs text-gray-500">Gerado em ${new Date(result.generated_at).toLocaleString("pt-BR")}</span>
+          <button onclick="copyDailyContent()" class="bg-green-500 text-white px-3 py-1 rounded text-xs font-bold hover:bg-green-600 transition">
+            <i class="fab fa-whatsapp mr-1"></i>Copiar Tudo
+          </button>
+        </div>
+        <pre id="dailyContentText" class="text-sm text-gray-300 whitespace-pre-wrap font-sans leading-relaxed">${result.content}</pre>
+      </div>`;
+  } catch (err) {
+    container.innerHTML = `<div class="text-center text-red-400 py-6"><p>Erro ao carregar conteúdo</p></div>`;
+  }
+}
+
+async function copyDailyContent() {
+  const text = document.getElementById("dailyContentText");
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text.textContent);
+    showSuccess("Conteúdo copiado! Cole nos grupos 📱");
+  } catch (err) {
+    showError("Erro ao copiar");
+  }
+}
+
+// --- COMPARE ---
+
+async function handleCompareSearch() {
+  const q = document.getElementById("compareSearch").value.trim();
+  if (!q) {
+    showError("Digite um produto para buscar");
+    return;
+  }
+  compareProduct(q);
+}
+
+async function compareProduct(query) {
+  const container = document.getElementById("compareContainer");
+  container.innerHTML = `<div class="text-center text-gray-400 py-6"><i class="fas fa-spinner fa-spin text-2xl mb-3"></i><p>Buscando "${query}" em todas as plataformas...</p></div>`;
+
+  try {
+    const response = await fetch(`/api/compare?q=${encodeURIComponent(query)}`);
+    const result = await response.json();
+
+    if (!response.ok) {
+      container.innerHTML = `<div class="text-center text-red-400 py-6"><p>${result.error || "Erro na busca"}</p></div>`;
+      return;
+    }
+
+    if (result.total === 0) {
+      container.innerHTML = `
+        <div class="text-center text-gray-400 py-6">
+          <i class="fas fa-search text-3xl mb-3 opacity-50"></i>
+          <p>Nenhum resultado encontrado para "${query}"</p>
+        </div>`;
+      return;
+    }
+
+    const platforms = Object.keys(result.grouped);
+    let html = `
+      <div class="mb-3 text-sm text-gray-400">
+        <span class="bg-[#d4ff3f]/20 text-[#d4ff3f] px-2 py-1 rounded">${result.total} produtos encontrados em ${platforms.length} plataformas</span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-white/10">
+          <thead class="bg-[#0f0f0f]">
+            <tr>
+              <th class="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase">Plataforma</th>
+              <th class="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase">Produto</th>
+              <th class="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase">Preço</th>
+              <th class="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase">Ranking</th>
+              <th class="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase">Ações</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-white/10">`;
+
+    result.data.forEach((item) => {
+      const price = parseFloat(item.price_current || item.price || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 });
+      const ranking = item.ranking || item.sales || "-";
+      const platform = item.platform || "N/A";
+      const url = item.url || item.url_product || "#";
+      html += `
+        <tr class="hover:bg-[#2a2a2a] transition">
+          <td class="px-4 py-3 whitespace-nowrap">
+            <span class="platform-badge ${
+              platform.toLowerCase().includes("mercado") ? "ml-badge" :
+              platform.toLowerCase().includes("shopee") ? "shopee-badge" : "amazon-badge"
+            }">${platform}</span>
+          </td>
+          <td class="px-4 py-3 text-sm text-gray-300 max-w-xs truncate" title="${item.name}">${item.name}</td>
+          <td class="px-4 py-3 whitespace-nowrap text-sm font-bold text-[#d4ff3f]">R$ ${price}</td>
+          <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-400">${ranking}</td>
+          <td class="px-4 py-3 whitespace-nowrap">
+            <div class="flex items-center gap-1">
+              <a href="${url}" target="_blank" class="text-[#d4ff3f] hover:text-white transition p-1" title="Abrir"><i class="fas fa-external-link-alt"></i></a>
+              <button onclick="copyWhatsAppTemplate('${item.id}')" class="text-green-400 hover:text-green-300 transition p-1" title="Copiar WhatsApp"><i class="fab fa-whatsapp"></i></button>
+            </div>
+          </td>
+        </tr>`;
+    });
+
+    html += `</tbody></table></div>`;
+    container.innerHTML = html;
+  } catch (err) {
+    container.innerHTML = `<div class="text-center text-red-400 py-6"><p>Erro ao comparar produtos</p></div>`;
+  }
+}
+
+// Success feedback
+function showSuccess(message) {
+  const div = document.createElement("div");
+  div.className = "fixed top-4 right-4 bg-green-500 text-white px-6 py-3 rounded-lg shadow-lg z-50";
+  div.innerHTML = `<i class="fas fa-check-circle mr-2"></i>${message}`;
   document.body.appendChild(div);
   setTimeout(() => div.remove(), 3000);
 }
