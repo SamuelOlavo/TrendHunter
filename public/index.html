@@ -66,15 +66,14 @@
     <section class="text-center py-20 px-4">
         <div
             class="inline-block bg-[#1a1a1a] border border-[#d4ff3f]/30 text-[#d4ff3f] px-4 py-1 rounded-full text-sm mb-6">
-            🚀 Caçador de Tendências Multi-Source
+            🚀 Automação de Grupos de Promoções
         </div>
         <h1 class="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-extrabold mb-6 leading-tight">
-            Descubra o que o Brasil está <br> <span class="text-[#d4ff3f]">comprando agora</span>
+            Alimente seus grupos de <br> <span class="text-[#d4ff3f]">promoções automaticamente</span>
         </h1>
         <p class="text-gray-400 max-w-2xl mx-auto text-lg mb-10">
-            Pare de adivinhar. Tenha em mãos os dados reais de vendas dos <strong> maiores ecommerces do
-                Brasil</strong> e saiba
-            exatamente onde investir seu dinheiro.
+            Nossa base de dados completa alimenta seus grupos de WhatsApp com promoções constantes e orgânicas via API
+            Evolution. Cadastre seus dados de afiliado e geramos as postagens em seu nome.
         </p>
 
         <div class="max-w-lg mx-auto bg-[#1a1a1a] p-2 rounded-2xl border border-white/10">
@@ -126,12 +125,21 @@
                 const formData = new FormData(this);
 
                 try {
-                    // Envia via fetch para Netlify Forms
-                    const response = await fetch('https://n8n-samuelobt.vps2.crom.me/webhook/cadastro-lista', {
+                    // Envia para n8n webhook (existente)
+                    const n8nPromise = fetch('https://n8n-samuelobt.vps2.crom.me/webhook/cadastro-lista', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
                         body: new URLSearchParams(formData).toString()
                     });
+
+                    // Também salva no Supabase (redundância e leads table)
+                    fetch('/api/subscribe', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ email: email.value, origem: 'landing' })
+                    }).catch(() => {}); // Fallback silencioso
+
+                    const response = await n8nPromise;
 
                     if (response.ok) {
                         // Sucesso
@@ -377,74 +385,71 @@
 
     <section class="py-20 px-6 max-w-7xl mx-auto">
         <div class="text-center mb-16">
-            <h2 class="text-4xl font-bold mb-4" id="Funcionalidades">O Dashboard do <span
-                    class="text-[#d4ff3f]">Sucesso</span>
+            <h2 class="text-4xl font-bold mb-4" id="Funcionalidades">Como funciona nossa <span
+                    class="text-[#d4ff3f]">Automação</span>
             </h2>
-            <p class="text-gray-400">Apresente como você recebe a informação que importa</p>
+            <p class="text-gray-400">Alimente seus grupos de promoções com dados reais de mercado</p>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-3 gap-8 mb-20">
             <div class="bg-[#1a1a1a] p-8 rounded-3xl border border-white/5 hover:border-[#d4ff3f]/30 transition group">
                 <div class="w-12 h-12 bg-[#d4ff3f]/10 rounded-lg flex items-center justify-center mb-6">
-                    <i class="fa-solid fa-filter text-[#d4ff3f] text-xl"></i>
+                    <i class="fa-brands fa-whatsapp text-[#d4ff3f] text-xl"></i>
                 </div>
-                <h3 class="text-xl font-bold mb-3 group-hover:text-[#d4ff3f] transition">Filtros Multi-Source</h3>
-                <p class="text-gray-500 text-sm leading-relaxed">Busque por categorias e marketplaces (Mercado Livre,
-                    Amazon) e foque no seu nicho de atuação.</p>
+                <h3 class="text-xl font-bold mb-3 group-hover:text-[#d4ff3f] transition">Grupos de WhatsApp</h3>
+                <p class="text-gray-500 text-sm leading-relaxed">Nossa base de dados completa alimenta automaticamente
+                    seus grupos de promoções com produtos de alto potencial.</p>
             </div>
 
             <div class="bg-[#1a1a1a] p-8 rounded-3xl border border-white/5 hover:border-[#d4ff3f]/30 transition group">
                 <div class="w-12 h-12 bg-[#d4ff3f]/10 rounded-lg flex items-center justify-center mb-6">
-                    <i class="fa-solid fa-dollar-sign text-[#d4ff3f] text-xl"></i>
+                    <i class="fa-solid fa-robot text-[#d4ff3f] text-xl"></i>
                 </div>
-                <h3 class="text-xl font-bold mb-3 group-hover:text-[#d4ff3f] transition">Comparação de Preços</h3>
-                <p class="text-gray-500 text-sm leading-relaxed">Compare preços entre Mercado Livre, Amazon e Shoppe
-                    para
-                    encontrar as melhores oportunidades e calcular seu lucro real.</p>
+                <h3 class="text-xl font-bold mb-3 group-hover:text-[#d4ff3f] transition">API Evolution</h3>
+                <p class="text-gray-500 text-sm leading-relaxed">Utilizamos API Evolution para envio constante e
+                    orgânico de promoções, aproximando seu público das melhores oportunidades.</p>
             </div>
 
             <div class="bg-[#1a1a1a] p-8 rounded-3xl border border-white/5 hover:border-[#d4ff3f]/30 transition group">
                 <div class="w-12 h-12 bg-[#d4ff3f]/10 rounded-lg flex items-center justify-center mb-6">
-                    <i class="fa-solid fa-arrow-up-right-from-square text-[#d4ff3f] text-xl"></i>
+                    <i class="fa-solid fa-user-tag text-[#d4ff3f] text-xl"></i>
                 </div>
-                <h3 class="text-xl font-bold mb-3 group-hover:text-[#d4ff3f] transition">Links Diretos</h3>
-                <p class="text-gray-500 text-sm leading-relaxed">Vá direto ao produto campeão em qualquer marketplace
-                    com
-                    apenas um clique.</p>
+                <h3 class="text-xl font-bold mb-3 group-hover:text-[#d4ff3f] transition">Links de Afiliado</h3>
+                <p class="text-gray-500 text-sm leading-relaxed">Cadastre seus dados de afiliado e geramos
+                    automaticamente todas as promoções com seus links personalizados.</p>
             </div>
         </div>
 
         <div class="text-center mb-16">
-            <h2 class="text-4xl font-bold mb-4" id="Benefícios">Por que usar nossa <span class="text-[#d4ff3f]">Análise
-                    Multi-Source?</span></h2>
-            <p class="text-gray-400">Transforme horas de pesquisa em minutos com dados dos 2 maiores ecommerces do
-                Brasil</p>
+            <h2 class="text-4xl font-bold mb-4" id="Benefícios">Por que usar nossa <span
+                    class="text-[#d4ff3f]">Automação
+                    de Grupos?</span></h2>
+            <p class="text-gray-400">Mantenha seu público engajado com promoções constantes e orgânicas</p>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             <div class="bg-[#1a1a1a] p-6 rounded-2xl flex items-start gap-4">
                 <i class="fa-solid fa-bolt text-[#d4ff3f] mt-1"></i>
                 <div>
-                    <h4 class="font-bold">Velocidade 2x</h4>
-                    <p class="text-gray-500 text-xs mt-1">O que levaria 5 horas de pesquisa manual em 2 marketplaces,
-                        nosso robô faz em 2
-                        minutos.</p>
+                    <h4 class="font-bold">Volume Constante</h4>
+                    <p class="text-gray-500 text-xs mt-1">Mantenha seus grupos sempre ativos com um fluxo constante de
+                        promoções orgânicas baseadas em dados reais.</p>
                 </div>
             </div>
             <div class="bg-[#1a1a1a] p-6 rounded-2xl flex items-start gap-4">
-                <i class="fa-solid fa-box text-[#d4ff3f] mt-1"></i>
+                <i class="fa-solid fa-store text-[#d4ff3f] mt-1"></i>
                 <div>
-                    <h4 class="font-bold">Redução de Estoque Parado</h4>
-                    <p class="text-gray-500 text-xs mt-1">Invista apenas em produtos que já provaram ter demanda
-                        altíssima nos dois maiores marketplaces.</p>
+                    <h4 class="font-bold">Promoções em Seu Nome</h4>
+                    <p class="text-gray-500 text-xs mt-1">Todas as postagens são geradas em seu nome como afiliado,
+                        maximizando suas comissões e credibilidade.</p>
                 </div>
             </div>
             <div class="bg-[#1a1a1a] p-6 rounded-2xl flex items-start gap-4">
-                <i class="fa-solid fa-user-secret text-[#d4ff3f] mt-1"></i>
+                <i class="fa-solid fa-robot text-[#d4ff3f] mt-1"></i>
                 <div>
-                    <h4 class="font-bold">Inteligência Competitiva</h4>
-                    <p class="text-gray-500 text-xs mt-1">Monitore o que os grandes players estão vendendo e compare
-                        preços entre Mercado Livre e Amazon.</p>
+                    <h4 class="font-bold">Automação via API</h4>
+                    <p class="text-gray-500 text-xs mt-1">Utilizamos API Evolution para envio orgânico e constante,
+                        aproximando seu público das melhores oportunidades.</p>
                 </div>
             </div>
         </div>
@@ -459,7 +464,7 @@
                     <span class="font-bold text-xl text-[#d4ff3f]"> Hunter</span>
                 </div>
                 <p class="text-sm text-gray-500 leading-relaxed">
-                    Identificando produtos campeões no Mercado Livre e Amazon.
+                    Automação de grupos de promoções via API Evolution com dados reais de mercado.
                 </p>
             </div>
 
