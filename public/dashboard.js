@@ -1192,6 +1192,24 @@ async function copyWhatsAppTemplate(productId) {
       return;
     }
 
+    if (result.image_url) {
+      try {
+        const imgResp = await fetch(`/api/proxy-image?url=${encodeURIComponent(result.image_url)}`);
+        if (imgResp.ok) {
+          const blob = await imgResp.blob();
+          const imageItem = new ClipboardItem({
+            [blob.type]: blob,
+            "text/plain": new Blob([result.template], { type: "text/plain" })
+          });
+          await navigator.clipboard.write([imageItem]);
+          showSuccess("Imagem + texto copiados! Cole no WhatsApp 📱");
+          return;
+        }
+      } catch (imgErr) {
+        console.warn("Falha ao copiar imagem, copiando apenas texto:", imgErr);
+      }
+    }
+
     await navigator.clipboard.writeText(result.template);
     showSuccess("Texto copiado! Cole no WhatsApp 📱");
   } catch (err) {

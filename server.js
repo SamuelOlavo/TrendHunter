@@ -1456,6 +1456,37 @@ app.get("/api/watchlist/alerts", async (req, res) => {
   }
 });
 
+// GET /api/proxy-image — proxy para buscar imagem cross-origin (CORS bypass)
+app.get("/api/proxy-image", async (req, res) => {
+  try {
+    const { url } = req.query;
+    if (!url) return res.status(400).json({ error: "Parâmetro 'url' é obrigatório" });
+    const parsedUrl = new URL(url);
+    const headers = {
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+      "Accept": "image/webp,image/apng,image/*,*/*;q=0.8",
+      "Accept-Language": "pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7",
+    };
+    if (parsedUrl.hostname.includes("amazon")) {
+      headers["Referer"] = "https://www.amazon.com.br/";
+    } else if (parsedUrl.hostname.includes("shopee")) {
+      headers["Referer"] = "https://shopee.com.br/";
+    } else {
+      headers["Referer"] = `${parsedUrl.protocol}//${parsedUrl.hostname}/`;
+    }
+    const response = await fetch(url, { headers });
+    if (!response.ok) return res.status(response.status).json({ error: "Erro ao buscar imagem" });
+    const contentType = response.headers.get("content-type") || "image/jpeg";
+    res.setHeader("Content-Type", contentType);
+    res.setHeader("Cache-Control", "public, max-age=86400");
+    const buffer = await response.arrayBuffer();
+    res.send(Buffer.from(buffer));
+  } catch (error) {
+    console.error("Erro proxy-image:", error);
+    res.status(500).json({ error: "Erro ao proxy imagem" });
+  }
+});
+
 // GET /api/whatsapp-template/:id — gerar texto formatado para WhatsApp
 app.get("/api/whatsapp-template/:id", async (req, res) => {
   try {
@@ -1472,7 +1503,8 @@ app.get("/api/whatsapp-template/:id", async (req, res) => {
     const platform = product.platform || "Marketplace";
     const price = parseFloat(product.price_current || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 });
     const url = product.url || product.url_product || `/go/${id}`;
-    const template = [
+    const image_url = product.image_url || null;
+    const lines = [
       `🔥 *OFERTA IMPERDÍVEL!*`,
       ``,
       `📦 ${name}`,
@@ -1482,10 +1514,10 @@ app.get("/api/whatsapp-template/:id", async (req, res) => {
       ...(product.porcentagem_queda ? [`📉 Desconto de ${Math.abs(parseFloat(product.porcentagem_queda)).toFixed(1)}%`] : []),
       ``,
       `👇 Link: ${url}`,
-      ``,
-      `📱 Grupo de promoções: [link_do_grupo]`
-    ].join("\n");
-    res.json({ template, product: { name, platform, price, url } });
+    ];
+    lines.push(``, `📱 Grupo de promoções: [link_do_grupo]`);
+    const template = lines.join("\n");
+    res.json({ template, image_url, product: { name, platform, price, url, image_url } });
   } catch (error) {
     console.error("Erro whatsapp template:", error);
     res.status(500).json({ error: error.message });
@@ -1495,33 +1527,68 @@ app.get("/api/whatsapp-template/:id", async (req, res) => {
 // GET /api/daily-content — pacote de conteúdo do dia para WhatsApp
 app.get("/api/daily-content", async (req, res) => {
   try {
+    const date = new Date().toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
     const blocks = [];
+    blocks.push(`🔥 *PROMOÇÕES DO DIA — ${date}* 🔥\n`);
+
     if (supabase) {
       const { data: opps } = await supabase.from("vw_oportunidades_trend_new").select("*").order("porcentagem_queda", { ascending: false }).limit(5);
       if (opps?.length) {
-        blocks.push("📊 *TOP 5 OPORTUNIDADES DO DIA*\n");
+        blocks.push(`💰 *QUEDAS DE PREÇO DETECTADAS*\n`);
         opps.forEach((o, i) => {
-          const p = parseFloat(o.preco_novo || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 });
-          blocks.push(`${i + 1}. ${o.name || "Produto"} — R$ ${p} (${Math.abs(parseFloat(o.porcentagem_queda || 0)).toFixed(1)}% off)`);
+          const pNovo = parseFloat(o.preco_novo || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 });
+          const pAntigo = parseFloat(o.preco_anterior || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 });
+          const desc = Math.abs(parseFloat(o.porcentagem_queda || 0)).toFixed(0);
+          const link = o.url || "";
+          blocks.push(`✅ *${o.name || "Produto"}*`);
+          blocks.push(`~~De R$ ${pAntigo}~~ → *R$ ${pNovo}* (-${desc}%)`);
+          if (link) blocks.push(`🛒 ${link}`);
+          blocks.push("");
         });
       }
       const { data: ml } = await supabase.from("products_trend").select("*").eq("platform", "Mercado Livre").order("ranking", { ascending: true }).limit(3);
       const { data: amz } = await supabase.from("products_trend").select("*").eq("platform", "Amazon").order("ranking", { ascending: true }).limit(3);
-      const { data: shop } = await supabase.from("shopee_trend").select("*").order("sales", { ascending: false }).limit(3);
-      if (ml?.length) {
-        blocks.push("\n🟡 *TOP 3 MERCADO LIVRE*\n");
-        ml.forEach((p, i) => blocks.push(`${i + 1}. ${p.name} — R$ ${parseFloat(p.price_current || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`));
-      }
+      const { data: shopRaw } = await supabase.from("shopee_trend").select("*").order("rating_star", { ascending: false }).limit(10);
+      const shop = shopRaw
+        ? shopRaw
+            .sort((a, b) => (b.rating_star || 0) - (a.rating_star || 0))
+            .filter((p, i, arr) => arr.findIndex(x => x.name === p.name) === i)
+            .slice(0, 3)
+        : [];
+
       if (amz?.length) {
-        blocks.push("\n🟠 *TOP 3 AMAZON*\n");
-        amz.forEach((p, i) => blocks.push(`${i + 1}. ${p.name} — R$ ${parseFloat(p.price_current || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`));
+        blocks.push(`🛒 *AMAZON — TOP PROMOÇÕES*\n`);
+        amz.forEach((p, i) => {
+          const price = parseFloat(p.price_current || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 });
+          blocks.push(`${i + 1}. *${p.name}*`);
+          blocks.push(`💰 R$ ${price}`);
+          if (p.url) blocks.push(`🔗 ${p.url}`);
+          blocks.push("");
+        });
+      }
+      if (ml?.length) {
+        blocks.push(`🟡 *MERCADO LIVRE — TOP PROMOÇÕES*\n`);
+        ml.forEach((p, i) => {
+          const price = parseFloat(p.price_current || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 });
+          blocks.push(`${i + 1}. *${p.name}*`);
+          blocks.push(`💰 R$ ${price}`);
+          if (p.url) blocks.push(`🔗 ${p.url}`);
+          blocks.push("");
+        });
       }
       if (shop?.length) {
-        blocks.push("\n🔴 *TOP 3 SHOPEE*\n");
-        shop.forEach((p, i) => blocks.push(`${i + 1}. ${p.name} — R$ ${parseFloat(p.price || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`));
+        blocks.push(`🔴 *SHOPEE — TOP PROMOÇÕES*\n`);
+        shop.forEach((p, i) => {
+          const price = parseFloat(p.price || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 });
+          blocks.push(`${i + 1}. *${p.name}*`);
+          blocks.push(`💰 R$ ${price}`);
+          if (p.url_product) blocks.push(`🔗 ${p.url_product}`);
+          blocks.push("");
+        });
       }
     }
-    blocks.push("\n🚀 *Gerado por Trend Hunter*");
+    blocks.push(`⚡ *Aproveite antes que acabe!*`);
+    blocks.push(`🚀 Gerado por *Trend Hunter*`);
     res.json({ content: blocks.join("\n"), generated_at: new Date().toISOString() });
   } catch (error) {
     console.error("Erro daily content:", error);
